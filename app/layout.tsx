@@ -3,7 +3,7 @@ import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
-import { ThemeProvider } from "./context"          
+import { ThemeProvider } from "./context"
 
 const spaceGrotesk = Space_Grotesk({
   variable: "--font-space-grotesk",
@@ -44,31 +44,28 @@ export const metadata: Metadata = {
 
 
 
+// Runs before first paint: saved theme, else the system preference (dark if unknown).
+const themeInitScript = `(function(){var r=document.documentElement;try{var s=localStorage.getItem("theme");var m=s==="light"||s==="dark"?s:(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");r.classList.toggle("dark",m==="dark");r.style.colorScheme=m;}catch(e){r.classList.add("dark");}})();`
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <SpeedInsights />
-      <Analytics/>
+    <html lang="en" className="dark" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" integrity="sha512-2SwdPD6INVrV/lHTZbO2nodKhrnDdJK9/kg2XD1r9uGqPo1cUbujc+IYdlYdEErWNu69gVcYgdxlmVmzTWnetw==" crossOrigin="anonymous" referrerPolicy="no-referrer" />
       </head>
       <body
-        className={`
-          ${spaceGrotesk.variable} 
-          ${jetbrainsMono.variable}
-          
-          antialiased
-          
-          `}
+        className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} antialiased`}
       >
         <ThemeProvider>
           {children}
         </ThemeProvider>
+        <SpeedInsights />
+        <Analytics/>
       </body>
     </html>
   );

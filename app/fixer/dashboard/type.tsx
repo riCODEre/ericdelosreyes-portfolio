@@ -1,24 +1,24 @@
 
+// Every editor tells the dashboard whether it has unsaved edits, so switching
+// sections or logging out can ask before discarding them.
+export type EditorProps = {
+    onDirtyChange?: (dirty: boolean) => void
+}
+
 export type Menu = {
     name: string
     Icon: React.ElementType
-    Comp: React.ElementType
-}
-
-export type Input = {
-    inputFor: string
-    text: string
-    placeholder: string
-    value?: string | number
-    type?: string
-    className?: string
-    onChange?: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void
+    Comp: React.ComponentType<EditorProps>
 }
 
 export type SaveStatus = "idle" | "saving" | "success" | "error";
 
 export type NavProps = {
-  onClickSave: () => void;
-  saveStatus?: SaveStatus;
-  errorMessage?: string;
+    title: string
+    onClickSave: () => void
+    saveStatus: SaveStatus
+    errorMessage?: string
+    isDirty: boolean
+    // False when the section failed to load: saving would act on missing data.
+    canSave?: boolean
 };

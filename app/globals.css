@@ -1,8 +1,33 @@
 @import "tailwindcss";
 
+/* Theme is a class on <html> (set before paint by the script in layout.tsx). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* Public site tokens: light theme */
+  --site-surface: #ffffff;
+  --site-raised: #f4f6f7;
+  --site-ink: #0b0d0f;
+  --site-muted: #4b5563;
+  --site-line: rgb(0 0 0 / 0.12);
+  --site-accent: #0e7490;   /* cyan-700: AA on white */
+  --site-accent-2: #be123c; /* rose-700: AA on white */
+  --site-scrim: rgb(255 255 255 / 0.9);
+}
+
+.dark {
+  /* Public site tokens: dark theme */
+  --site-surface: #080a0c;
+  --site-raised: #0e1215;
+  --site-ink: rgb(255 255 255 / 0.88);
+  --site-muted: #9ca3af;
+  --site-line: rgb(255 255 255 / 0.12);
+  --site-accent: #22d3ee;   /* cyan-400 */
+  --site-accent-2: #fb7185; /* rose-400 */
+  --site-scrim: rgb(8 10 12 / 0.88);
 }
 
 @theme inline {
@@ -11,6 +36,14 @@
   --font-sans: var(--font-space-grotesk);
   --font-mono: var(--font-jetbrains-mono);
 
+  --color-surface: var(--site-surface);
+  --color-raised: var(--site-raised);
+  --color-ink: var(--site-ink);
+  --color-muted: var(--site-muted);
+  --color-line: var(--site-line);
+  --color-accent: var(--site-accent);
+  --color-accent-2: var(--site-accent-2);
+  --color-scrim: var(--site-scrim);
 }
 /* 
 @media (prefers-color-scheme: dark) {
@@ -154,4 +187,32 @@ h1 span, h2 span, h3 span, h4 span, h5 span {
 .bg-glow-rose {
   @apply hover:shadow-[0_0_20px_5px_rgba(239,68,68,0.5)]
   
+}
+
+/* ---------- PUBLIC SITE ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+.site :focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 3px;
+}
+
+/* Skeleton placeholder while a section loads */
+.site-skeleton {
+  @apply bg-line rounded-sm motion-safe:animate-pulse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site *,
+  .site *::before,
+  .site *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

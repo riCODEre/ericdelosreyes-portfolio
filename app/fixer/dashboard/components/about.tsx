@@ -1,147 +1,113 @@
 "use client"
 
-import { TextAreaInput } from "./components"
-import { useTheme } from "@/app/context"
-import { useEffect, useState, useRef } from "react"
+import { useCallback, useEffect, useState } from "react"
 import type { Hero } from "@/app/type"
-import type { SaveStatus } from "../type"
 import { apiClient } from "@/app/services"
+import { describeApiError, isNotFound } from "../../services"
+import { focusFirstError, useSaveStatus, useUnsavedChanges } from "../hooks"
+import type { EditorProps } from "../type"
 import Nav from "./nav"
+import { EmptyState, LoadErrorState, LoadingState, TextAreaInput } from "./components"
 
-type HeroPayload = {
-    greeting: string
-    subtitle: string
-    description: string
-    expStart: string
-    email: string
-    profile: string
-    imageBG: string
-    about: string
-}
+const ABOUT_ID = "about-text"
 
-const defaultHeroPayload: HeroPayload = {
-    greeting: "",
-    subtitle: "",
-    description: "",
-    expStart: "",
-    email: "placeholder@example.com",
-    profile: "",
-    imageBG: "",
-    about: "",
-}
-
-export default function About(){
-
-    const { themeMode } = useTheme()
-    const themeFont = themeMode === 'light' ? 'text-black' : 'text-white'
-
+export default function About({ onDirtyChange }: EditorProps){
     const [heroData, setHeroData] = useState<Hero>()
+    const [about, setAbout] = useState<string>("")
     const [loading, setLoading] = useState<boolean>(true)
-    const [isDirty, setIsDirty] = useState<boolean>(false)
-    const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle")
-    const [errorMessage, setErrorMessage] = useState<string>("")
-    const skipDirtyCheckRef = useRef<boolean>(true)
-    const saveStatusTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const [loadError, setLoadError] = useState<string>("")
+    const [heroMissing, setHeroMissing] = useState<boolean>(false)
+    const [showErrors, setShowErrors] = useState<boolean>(false)
+    const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+    const status = useSaveStatus()
 
-    useEffect(() => {
-        (async () => {
-            try {
-                const response = await apiClient.get("/hero/");
-                skipDirtyCheckRef.current = true
-                setHeroData(response.data);
-                setAbout(response.data.about);
-            } catch (error) {
-                console.error("Error fetching hero data:", error);
-                setErrorMessage("Could not load about data. Refresh to try again.")
+    const load = useCallback(async () => {
+        setLoading(true)
+        setLoadError("")
+        setHeroMissing(false)
+        try {
+            const response = await apiClient.get<Hero>("/hero/")
+            setHeroData(response.data)
+            setAbout(response.data.about ?? "")
+        } catch (error) {
+            if (isNotFound(error)) {
+                // About is stored on the hero row; it cannot exist without one.
+                setHeroMissing(true)
+            } else {
+                console.error("Error fetching hero data:", error)
+                setLoadError(describeApiError(error, "Could not load the about text."))
             }
-            finally {
-                setLoading(false)
-            }
-        })();
-    }, []);
-
-    const [ about, setAbout ] = useState<string>(heroData?.about || "")
-
-    useEffect(() => {
-        if (skipDirtyCheckRef.current) {
-            skipDirtyCheckRef.current = false
-            return
-        }
-        setIsDirty(true)
-    }, [about])
-
-    useEffect(() => {
-        function handleBeforeUnload(e: BeforeUnloadEvent) {
-            if (!isDirty) return
-            e.preventDefault()
-            e.returnValue = ""
-        }
-        window.addEventListener("beforeunload", handleBeforeUnload)
-        return () => window.removeEventListener("beforeunload", handleBeforeUnload)
-    }, [isDirty])
-
-    useEffect(() => {
-        return () => {
-            if (saveStatusTimeoutRef.current) clearTimeout(saveStatusTimeoutRef.current)
+        } finally {
+            setLoading(false)
         }
     }, [])
 
+    useEffect(() => {
+        void load()
+    }, [load])
+
+    // Compared against the saved text, so edits typed during a save stay unsaved.
+    const isDirty = Boolean(heroData) && about !== (heroData?.about ?? "")
+    useUnsavedChanges(isDirty, onDirtyChange)
+
+    const error = showErrors && !about.trim() ? "Enter the about text." : undefined
+
     const handleSave = async () => {
+        if (isSubmitting || !heroData?.id) return
+
         if (!about.trim()) {
-            setSaveStatus("error")
-            setErrorMessage("About text is required.")
+            setShowErrors(true)
+            status.fail("Fix the highlighted fields before saving.")
+            focusFirstError({ [ABOUT_ID]: "required" })
             return
         }
 
-        setSaveStatus("saving")
+        setIsSubmitting(true)
+        status.saving()
         try {
-            let savedHero: Hero
-
-            if (heroData?.id && heroData.id > 0) {
-                const response = await apiClient.patch(`/hero/${heroData.id}/about`, {
-                    about: about ?? "",
-                })
-                savedHero = response.data
-            } else {
-                const response = await apiClient.post("/hero/", {
-                    ...defaultHeroPayload,
-                    about: about ?? "",
-                })
-                savedHero = response.data
-            }
-
-            skipDirtyCheckRef.current = true
-            setHeroData(savedHero)
-            setAbout(savedHero.about)
-            setIsDirty(false)
-            setSaveStatus("success")
-        } catch (error) {
-            console.error("Error saving hero data:", error)
-            setErrorMessage("Error saving about data. Please try again.")
-            setSaveStatus("error")
-            return
+            const response = await apiClient.patch<Hero>(`/hero/${heroData.id}/about`, { about })
+            setHeroData(response.data)
+            setShowErrors(false)
+            status.succeed()
+        } catch (err) {
+            console.error("Error saving about text:", err)
+            status.fail(describeApiError(err, "Error saving the about text. Please try again."))
+        } finally {
+            setIsSubmitting(false)
         }
-
-        saveStatusTimeoutRef.current = setTimeout(() => setSaveStatus("idle"), 2500)
-    }
-
-    if (loading) {
-        return <main className="p-6 text-gray-500">Loading about data...</main>
     }
 
     return (
         <div>
-            <Nav onClickSave={handleSave} saveStatus={saveStatus} errorMessage={errorMessage}/>
-            <main className=" p-6 text-gray-500 space-y-4">
-                <h2 className={` ${themeFont} ml-2`}>About Section</h2>
-                {!heroData && (
-                    <div className="border border-cyan-500/20 bg-cyan-500/5 p-5 rounded-xl text-sm text-gray-400">
-                        Hero record not found yet. Enter about text and click Save to create it.
+            <Nav
+                title="About"
+                onClickSave={handleSave}
+                saveStatus={status.saveStatus}
+                errorMessage={status.errorMessage}
+                isDirty={isDirty}
+                canSave={Boolean(heroData) && !loadError}
+            />
+            <main className="space-y-5 p-5 lg:p-8">
+                {loading ? (
+                    <LoadingState text="Loading about text…" />
+                ) : loadError ? (
+                    <LoadErrorState message={loadError} onRetry={load} />
+                ) : heroMissing ? (
+                    <EmptyState text="Set up the Hero section first. The about text is saved together with it." />
+                ) : (
+                    <div className="max-w-4xl">
+                        <TextAreaInput
+                            id={ABOUT_ID}
+                            label="About text"
+                            required
+                            minRows={8}
+                            info="Line breaks are kept on the site."
+                            value={about}
+                            onChange={setAbout}
+                            error={error}
+                        />
                     </div>
                 )}
-                <div className="border border-cyan-500/20 bg-cyan-500/5 p-5 rounded-xl space-y-4">
-                    <TextAreaInput inputFor="about-description" text="Description" className="whitespace-pre-line" placeholder="..." value={about} onChange={(e) => setAbout(e.target.value)}/>
-                </div>
             </main>
         </div>
     )

@@ -1,234 +1,113 @@
 "use client"
 
-import { useTheme } from "@/app/context"
-import { TextInput, TextAreaInput } from "./components"
-import { ArrowDown, ArrowUp, Plus, Trash } from "lucide-react"
-import { apiClient } from "@/app/services"
-import { useEffect, useState, useRef } from "react"
+import { useState } from "react"
 import type { Recommendation } from "@/app/type"
-import type { SaveStatus } from "../type"
+import { focusFirstError, useFocusWhenRendered, useListEditor, useUnsavedChanges, type ListRow } from "../hooks"
+import type { EditorProps } from "../type"
 import Nav from "./nav"
 import ConfirmDialog from "./confirm-dialog"
+import { AddButton, EmptyState, ItemCard, LoadErrorState, LoadingState, TextAreaInput, TextInput } from "./components"
 
-type RecommendationRow = Recommendation & { id?: number }
+type Row = ListRow<Recommendation>
 
-export default function Recommendations(){
-    const { themeMode } = useTheme()
-    const themeFont = themeMode === 'light' ? 'text-black' : 'text-white'
-    const [recommendations, setRecommendations] = useState<RecommendationRow[]>([])
-    const [loading, setLoading] = useState<boolean>(true)
-    const [isDirty, setIsDirty] = useState<boolean>(false)
-    const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle")
-    const [errorMessage, setErrorMessage] = useState<string>("")
-    const [isAddingRecommendation, setIsAddingRecommendation] = useState<boolean>(false)
-    const [pendingDeleteRecommendation, setPendingDeleteRecommendation] = useState<number | null>(null)
-    const saveStatusTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+const fieldId = (field: string, key: string) => `recs-${field}-${key}`
 
-    useEffect(() => {
-        ;(async () => {
-            try {
-                const response = await apiClient.get("/recommendations/")
-                setRecommendations(response.data)
-            } catch (error) {
-                console.error("Error fetching recommendations:", error)
-            } finally {
-                setLoading(false)
-            }
-        })()
-    }, [])
+function validate(rows: Row[]): Record<string, string> {
+    const errors: Record<string, string> = {}
+    rows.forEach((row) => {
+        if (!row.name.trim()) errors[fieldId("name", row._key)] = "Enter the person's name."
+        if (!row.remark.trim()) errors[fieldId("remark", row._key)] = "Enter the recommendation text."
+    })
+    return errors
+}
 
-    useEffect(() => {
-        function handleBeforeUnload(e: BeforeUnloadEvent) {
-            if (!isDirty) return
-            e.preventDefault()
-            e.returnValue = ""
-        }
-        window.addEventListener("beforeunload", handleBeforeUnload)
-        return () => window.removeEventListener("beforeunload", handleBeforeUnload)
-    }, [isDirty])
+export default function Recommendations({ onDirtyChange }: EditorProps){
+    const editor = useListEditor<Recommendation>({
+        path: "/recommendations/",
+        noun: "recommendations",
+        toPayload: (row, index) => ({
+            name: row.name.trim(),
+            positionCompany: row.positionCompany.trim(),
+            remark: row.remark,
+            sortOrder: index,
+        }),
+    })
+    const [showErrors, setShowErrors] = useState<boolean>(false)
+    const [pendingDelete, setPendingDelete] = useState<Row | null>(null)
+    const focusWhenRendered = useFocusWhenRendered()
+    useUnsavedChanges(editor.isDirty, onDirtyChange)
 
-    useEffect(() => {
-        return () => {
-            if (saveStatusTimeoutRef.current) clearTimeout(saveStatusTimeoutRef.current)
-        }
-    }, [])
-
-    const updateRecommendation = (index: number, patch: Partial<RecommendationRow>) => {
-        setRecommendations((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)))
-        setIsDirty(true)
-    }
-
-    const handleMoveRecommendation = (index: number, direction: "up" | "down") => {
-        const targetIndex = direction === "up" ? index - 1 : index + 1
-        if (targetIndex < 0 || targetIndex >= recommendations.length) return
-
-        setRecommendations((prev) => {
-            const next = [...prev]
-            ;[next[index], next[targetIndex]] = [next[targetIndex], next[index]]
-            return next
-        })
-        setIsDirty(true)
-    }
-
-    const handleAddRecommendation = async () => {
-        if (isAddingRecommendation) return
-        setIsAddingRecommendation(true)
-        try {
-            const response = await apiClient.post("/recommendations/", {
-                name: "",
-                positionCompany: "",
-                remark: "",
-                sortOrder: recommendations.length,
-            })
-            setRecommendations((prev) => [...prev, response.data])
-        } catch (error) {
-            console.error("Error creating recommendation:", error)
-        } finally {
-            setIsAddingRecommendation(false)
-        }
-    }
-
-    const validate = (): string | null => {
-        for (let i = 0; i < recommendations.length; i++) {
-            if (!recommendations[i].name.trim()) return `Recommendation #${i + 1} is missing a name.`
-        }
-        return null
-    }
+    const errors = showErrors ? validate(editor.rows) : {}
 
     const handleSave = async () => {
-        if (saveStatus === "saving") return
-
-        const validationError = validate()
-        if (validationError) {
-            setSaveStatus("error")
-            setErrorMessage(validationError)
+        const validationErrors = validate(editor.rows)
+        if (Object.keys(validationErrors).length > 0) {
+            setShowErrors(true)
+            editor.fail("Fix the highlighted fields before saving.")
+            focusFirstError(validationErrors)
             return
         }
-
-        setSaveStatus("saving")
-        try {
-            const updatedRows = await Promise.all(
-                recommendations.map(async (reco, index) => {
-                    const payload = {
-                        name: reco.name,
-                        positionCompany: reco.positionCompany,
-                        remark: reco.remark,
-                        sortOrder: index,
-                    }
-
-                    if (reco.id) {
-                        const updated = await apiClient.put(`/recommendations/${reco.id}`, payload)
-                        return updated.data as RecommendationRow
-                    }
-
-                    const created = await apiClient.post("/recommendations/", payload)
-                    return created.data as RecommendationRow
-                })
-            )
-
-            setRecommendations(updatedRows)
-            setIsDirty(false)
-            setSaveStatus("success")
-        } catch (error) {
-            console.error("Error saving recommendations:", error)
-            setErrorMessage("Error saving recommendations. Please try again.")
-            setSaveStatus("error")
-            return
-        }
-
-        saveStatusTimeoutRef.current = setTimeout(() => setSaveStatus("idle"), 2500)
+        if (await editor.save()) setShowErrors(false)
     }
 
-    const handleDeleteRecommendation = async (index: number) => {
-        const target = recommendations[index]
-
-        try {
-            if (target.id) {
-                await apiClient.delete(`/recommendations/${target.id}`)
-            }
-            setRecommendations((prev) => prev.filter((_, i) => i !== index))
-        } catch (error) {
-            console.error("Error deleting recommendation:", error)
-        }
-    }
-
-    if (loading) {
-        return <main className="p-6 text-gray-500">Loading recommendations...</main>
+    const handleAdd = () => {
+        const key = editor.addDraft({ name: "", positionCompany: "", remark: "" })
+        focusWhenRendered(fieldId("name", key))
     }
 
     return (
         <div>
-            <Nav onClickSave={handleSave} saveStatus={saveStatus} errorMessage={errorMessage}/>
-            <main className="p-6 text-gray-500 space-y-4">
-                <div className="flex w-full justify-between items-center">
-                    <h2 className={`ml-2 ${themeFont}`}>Recommendations</h2>
-                    <button
-                        type="button"
-                        className="flex items-center space-x-1 btn-primary rounded-lg text-sm text-black px-5 py-2 disabled:opacity-60 disabled:cursor-not-allowed"
-                        onClick={handleAddRecommendation}
-                        disabled={isAddingRecommendation}
-                    >
-                        <Plus size={15} />
-                        <span>{isAddingRecommendation ? "Adding..." : "Add"}</span>
-                    </button>
-                </div>
-                {recommendations.length === 0 && (
-                    <div className="border border-cyan-500/20 bg-cyan-500/5 p-5 rounded-xl text-sm text-gray-400">
-                        No recommendations yet. Click Add to create one.
-                    </div>
+            <Nav
+                title="Recommendations"
+                onClickSave={handleSave}
+                saveStatus={editor.saveStatus}
+                errorMessage={editor.errorMessage}
+                isDirty={editor.isDirty}
+                canSave={!editor.loading && !editor.loadError}
+            />
+            <main className="space-y-5 p-5 lg:p-8">
+                {editor.loading ? (
+                    <LoadingState text="Loading recommendations…" />
+                ) : editor.loadError ? (
+                    <LoadErrorState message={editor.loadError} onRetry={editor.reload} />
+                ) : (
+                    <>
+                        {editor.rows.length === 0 && <EmptyState text="No recommendations yet." />}
+                        {editor.rows.map((row, index) => (
+                            <ItemCard
+                                key={row._key}
+                                index={index}
+                                total={editor.rows.length}
+                                title={row.name}
+                                noun="recommendation"
+                                isDraft={!row.id}
+                                onMove={(direction) => editor.move(index, direction)}
+                                onDelete={() => setPendingDelete(row)}
+                            >
+                                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                                    <TextInput id={fieldId("name", row._key)} label="Name" required value={row.name} onChange={(name) => editor.update(row._key, { name })} error={errors[fieldId("name", row._key)]} />
+                                    <TextInput id={fieldId("role", row._key)} label="Role and company" info="Shown under the name, for example IT Solutions Manager @ Aboitiz Foods." value={row.positionCompany} onChange={(positionCompany) => editor.update(row._key, { positionCompany })} />
+                                </div>
+                                <TextAreaInput id={fieldId("remark", row._key)} label="Recommendation" required value={row.remark} onChange={(remark) => editor.update(row._key, { remark })} error={errors[fieldId("remark", row._key)]} />
+                            </ItemCard>
+                        ))}
+                        <AddButton label="Add recommendation" onClick={handleAdd} />
+                    </>
                 )}
-                {recommendations.map((reco, index) => (
-                    <div key={reco.id ?? index} className="border border-cyan-500/20 bg-cyan-500/5 p-5 rounded-xl space-y-4">
-                        <div className="flex justify-between space-x-2 items-center">
-                            <h3 className="text-sm text-cyan-500">#{index + 1}</h3>
-                            <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    className="text-cyan-400 hover:text-cyan-200 disabled:text-gray-500 disabled:cursor-not-allowed"
-                                    onClick={() => handleMoveRecommendation(index, "up")}
-                                    disabled={index === 0}
-                                    aria-label={`Move recommendation ${index + 1} up`}
-                                >
-                                    <ArrowUp size={16} />
-                                </button>
-                                <button
-                                    type="button"
-                                    className="text-cyan-400 hover:text-cyan-200 disabled:text-gray-500 disabled:cursor-not-allowed"
-                                    onClick={() => handleMoveRecommendation(index, "down")}
-                                    disabled={index === recommendations.length - 1}
-                                    aria-label={`Move recommendation ${index + 1} down`}
-                                >
-                                    <ArrowDown size={16} />
-                                </button>
-                                <button
-                                    type="button"
-                                    className="text-red-500 hover:text-red-700 cursor-pointer"
-                                    onClick={() => setPendingDeleteRecommendation(index)}
-                                    aria-label={`Delete recommendation ${index + 1}`}
-                                >
-                                    <Trash size={18} />
-                                </button>
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <TextInput inputFor={`recs-name-${index}`} text="Name" placeholder="..." value={reco.name} onChange={(e) => updateRecommendation(index, { name: e.target.value })}/>
-                            <TextInput inputFor={`recs-post-company-${index}`} text="Position & Company" placeholder="..." value={reco.positionCompany} onChange={(e) => updateRecommendation(index, { positionCompany: e.target.value })}/>
-                        </div>
-                        <TextAreaInput inputFor={`recs-remark-${index}`} text="Remark" placeholder="..." value={reco.remark} onChange={(e) => updateRecommendation(index, { remark: e.target.value })}/>
-
-                    </div>
-                ))}
-                <p className="text-xs text-gray-500">{isDirty ? "Unsaved changes" : "Saved"}</p>
             </main>
             <ConfirmDialog
-                open={pendingDeleteRecommendation !== null}
-                title="Delete Recommendation"
-                message="This will permanently delete this recommendation and cannot be undone."
+                open={pendingDelete !== null}
+                title={pendingDelete?.id ? "Delete recommendation" : "Discard new recommendation"}
+                message={pendingDelete?.id
+                    ? "This removes the recommendation from the live site right away. It cannot be undone."
+                    : "This recommendation was never saved. It will be discarded."}
+                confirmLabel={pendingDelete?.id ? "Delete" : "Discard"}
                 onConfirm={() => {
-                    if (pendingDeleteRecommendation !== null) handleDeleteRecommendation(pendingDeleteRecommendation)
-                    setPendingDeleteRecommendation(null)
+                    const key = pendingDelete?._key
+                    setPendingDelete(null)
+                    if (key) void editor.remove(key)
                 }}
-                onCancel={() => setPendingDeleteRecommendation(null)}
+                onCancel={() => setPendingDelete(null)}
             />
         </div>
     )

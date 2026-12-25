@@ -1,245 +1,135 @@
 "use client"
 
-import { useTheme } from "@/app/context"
-import { TextInput } from "./components"
-import { ArrowDown, ArrowUp, Plus, Trash } from "lucide-react"
-import { apiClient } from "@/app/services"
-import { useEffect, useState, useRef } from "react"
+import { useState } from "react"
 import type { Cert } from "@/app/type"
-import type { SaveStatus } from "../type"
+import { isValidUrl } from "../../services"
+import { focusFirstError, useFocusWhenRendered, useListEditor, useUnsavedChanges, type ListRow } from "../hooks"
+import type { EditorProps } from "../type"
 import Nav from "./nav"
 import ConfirmDialog from "./confirm-dialog"
+import { AddButton, EmptyState, ItemCard, LoadErrorState, LoadingState, TextInput } from "./components"
 
-type CertRow = Cert & { id?: number }
+type Row = ListRow<Cert>
 
 const MIN_CERT_YEAR = 1950
+const maxCertYear = () => new Date().getFullYear() + 1
 
-export default function Certifications(){
-    const { themeMode } = useTheme()
-    const themeFont = themeMode === 'light' ? 'text-black' : 'text-white'
-    const [certifications, setCertifications] = useState<CertRow[]>([])
-    const [loading, setLoading] = useState<boolean>(true)
-    const [isDirty, setIsDirty] = useState<boolean>(false)
-    const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle")
-    const [errorMessage, setErrorMessage] = useState<string>("")
-    const [isAddingCertification, setIsAddingCertification] = useState<boolean>(false)
-    const [pendingDeleteCertification, setPendingDeleteCertification] = useState<number | null>(null)
-    const saveStatusTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+const fieldId = (field: string, key: string) => `cert-${field}-${key}`
 
-    useEffect(() => {
-        ;(async () => {
-            try {
-                const response = await apiClient.get("/certifications/")
-                setCertifications(response.data)
-            } catch (error) {
-                console.error("Error fetching certifications:", error)
-            } finally {
-                setLoading(false)
-            }
-        })()
-    }, [])
-
-    useEffect(() => {
-        function handleBeforeUnload(e: BeforeUnloadEvent) {
-            if (!isDirty) return
-            e.preventDefault()
-            e.returnValue = ""
+function validate(rows: Row[]): Record<string, string> {
+    const errors: Record<string, string> = {}
+    const maxYear = maxCertYear()
+    rows.forEach((row) => {
+        if (!row.title.trim()) errors[fieldId("title", row._key)] = "Enter the certification name."
+        if (!row.issuer.trim()) errors[fieldId("issuer", row._key)] = "Enter who issued it."
+        const year = Number(row.year)
+        if (!Number.isInteger(year) || year < MIN_CERT_YEAR || year > maxYear) {
+            errors[fieldId("year", row._key)] = `Enter a year between ${MIN_CERT_YEAR} and ${maxYear}.`
         }
-        window.addEventListener("beforeunload", handleBeforeUnload)
-        return () => window.removeEventListener("beforeunload", handleBeforeUnload)
-    }, [isDirty])
+        if (!isValidUrl(row.link)) errors[fieldId("link", row._key)] = "Enter a full link starting with https://."
+    })
+    return errors
+}
 
-    useEffect(() => {
-        return () => {
-            if (saveStatusTimeoutRef.current) clearTimeout(saveStatusTimeoutRef.current)
-        }
-    }, [])
+export default function Certifications({ onDirtyChange }: EditorProps){
+    const editor = useListEditor<Cert>({
+        path: "/certifications/",
+        noun: "certifications",
+        toPayload: (row, index) => ({
+            title: row.title.trim(),
+            issuer: row.issuer.trim(),
+            year: Number(row.year),
+            link: row.link.trim(),
+            sortOrder: index,
+        }),
+    })
+    const [showErrors, setShowErrors] = useState<boolean>(false)
+    const [pendingDelete, setPendingDelete] = useState<Row | null>(null)
+    const focusWhenRendered = useFocusWhenRendered()
+    useUnsavedChanges(editor.isDirty, onDirtyChange)
 
-    const updateCertification = (index: number, patch: Partial<CertRow>) => {
-        setCertifications((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)))
-        setIsDirty(true)
-    }
-
-    const handleMoveCertification = (index: number, direction: "up" | "down") => {
-        const targetIndex = direction === "up" ? index - 1 : index + 1
-        if (targetIndex < 0 || targetIndex >= certifications.length) return
-
-        setCertifications((prev) => {
-            const next = [...prev]
-            ;[next[index], next[targetIndex]] = [next[targetIndex], next[index]]
-            return next
-        })
-        setIsDirty(true)
-    }
-
-    const handleAddCertification = async () => {
-        if (isAddingCertification) return
-        setIsAddingCertification(true)
-        try {
-            const response = await apiClient.post("/certifications/", {
-                title: "New Certification",
-                issuer: "",
-                year: new Date().getFullYear(),
-                link: "",
-                sortOrder: certifications.length,
-            })
-            setCertifications((prev) => [...prev, response.data])
-        } catch (error) {
-            console.error("Error creating certification:", error)
-        } finally {
-            setIsAddingCertification(false)
-        }
-    }
-
-    const validate = (): string | null => {
-        const currentYear = new Date().getFullYear()
-        for (let i = 0; i < certifications.length; i++) {
-            const cert = certifications[i]
-            if (!cert.title.trim()) return `Certification #${i + 1} is missing a title.`
-
-            const yearNum = Number(cert.year)
-            if (Number.isNaN(yearNum) || yearNum < MIN_CERT_YEAR || yearNum > currentYear + 1) {
-                return `Certification #${i + 1} has an invalid year.`
-            }
-        }
-        return null
-    }
+    const errors = showErrors ? validate(editor.rows) : {}
 
     const handleSave = async () => {
-        if (saveStatus === "saving") return
-
-        const validationError = validate()
-        if (validationError) {
-            setSaveStatus("error")
-            setErrorMessage(validationError)
+        const validationErrors = validate(editor.rows)
+        if (Object.keys(validationErrors).length > 0) {
+            setShowErrors(true)
+            editor.fail("Fix the highlighted fields before saving.")
+            focusFirstError(validationErrors)
             return
         }
-
-        setSaveStatus("saving")
-        try {
-            const updatedRows = await Promise.all(
-                certifications.map(async (cert, index) => {
-                    const payload = {
-                        title: cert.title,
-                        issuer: cert.issuer,
-                        year: Number(cert.year),
-                        link: cert.link,
-                        sortOrder: index,
-                    }
-
-                    if (cert.id) {
-                        const updated = await apiClient.put(`/certifications/${cert.id}`, payload)
-                        return updated.data as CertRow
-                    }
-
-                    const created = await apiClient.post("/certifications/", payload)
-                    return created.data as CertRow
-                })
-            )
-
-            setCertifications(updatedRows)
-            setIsDirty(false)
-            setSaveStatus("success")
-        } catch (error) {
-            console.error("Error saving certifications:", error)
-            setErrorMessage("Error saving certifications. Please try again.")
-            setSaveStatus("error")
-            return
-        }
-
-        saveStatusTimeoutRef.current = setTimeout(() => setSaveStatus("idle"), 2500)
+        if (await editor.save()) setShowErrors(false)
     }
 
-    const handleDeleteCertification = async (index: number) => {
-        const target = certifications[index]
-
-        try {
-            if (target.id) {
-                await apiClient.delete(`/certifications/${target.id}`)
-            }
-            setCertifications((prev) => prev.filter((_, i) => i !== index))
-        } catch (error) {
-            console.error("Error deleting certification:", error)
-        }
-    }
-
-    if (loading) {
-        return <main className="p-6 text-gray-500">Loading certifications...</main>
+    const handleAdd = () => {
+        const key = editor.addDraft({ title: "", issuer: "", year: new Date().getFullYear(), link: "" })
+        focusWhenRendered(fieldId("title", key))
     }
 
     return (
         <div>
-            <Nav onClickSave={handleSave} saveStatus={saveStatus} errorMessage={errorMessage}/>
-            <main className="p-6 text-gray-500 space-y-4">
-                <div className="flex w-full justify-between items-center">
-                    <h2 className={`ml-2 ${themeFont}`}>Certifications</h2>
-                    <button
-                        type="button"
-                        className="flex items-center space-x-1 btn-primary rounded-lg text-sm text-black px-5 py-2 disabled:opacity-60 disabled:cursor-not-allowed"
-                        onClick={handleAddCertification}
-                        disabled={isAddingCertification}
-                    >
-                        <Plus size={15} />
-                        <span>{isAddingCertification ? "Adding..." : "Add"}</span>
-                    </button>
-                </div>
-                {certifications.length === 0 && (
-                    <div className="border border-cyan-500/20 bg-cyan-500/5 p-5 rounded-xl text-sm text-gray-400">
-                        No certifications yet. Click Add to create one.
-                    </div>
+            <Nav
+                title="Certifications"
+                onClickSave={handleSave}
+                saveStatus={editor.saveStatus}
+                errorMessage={editor.errorMessage}
+                isDirty={editor.isDirty}
+                canSave={!editor.loading && !editor.loadError}
+            />
+            <main className="space-y-5 p-5 lg:p-8">
+                {editor.loading ? (
+                    <LoadingState text="Loading certifications…" />
+                ) : editor.loadError ? (
+                    <LoadErrorState message={editor.loadError} onRetry={editor.reload} />
+                ) : (
+                    <>
+                        {editor.rows.length === 0 && <EmptyState text="No certifications yet." />}
+                        {editor.rows.map((row, index) => (
+                            <ItemCard
+                                key={row._key}
+                                index={index}
+                                total={editor.rows.length}
+                                title={row.title}
+                                noun="certification"
+                                isDraft={!row.id}
+                                onMove={(direction) => editor.move(index, direction)}
+                                onDelete={() => setPendingDelete(row)}
+                            >
+                                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                                    <TextInput id={fieldId("title", row._key)} label="Certification" required value={row.title} onChange={(title) => editor.update(row._key, { title })} error={errors[fieldId("title", row._key)]} />
+                                    <TextInput id={fieldId("issuer", row._key)} label="Issued by" required value={row.issuer} onChange={(issuer) => editor.update(row._key, { issuer })} error={errors[fieldId("issuer", row._key)]} />
+                                    <TextInput
+                                        id={fieldId("year", row._key)}
+                                        type="number"
+                                        label="Year"
+                                        required
+                                        min={MIN_CERT_YEAR}
+                                        max={maxCertYear()}
+                                        value={row.year || ""}
+                                        onChange={(value) => editor.update(row._key, { year: value === "" ? 0 : Number(value) })}
+                                        error={errors[fieldId("year", row._key)]}
+                                    />
+                                    <TextInput id={fieldId("link", row._key)} type="url" label="Certificate link" info="Opens when a visitor clicks the certification." value={row.link} onChange={(link) => editor.update(row._key, { link })} error={errors[fieldId("link", row._key)]} />
+                                </div>
+                            </ItemCard>
+                        ))}
+                        <AddButton label="Add certification" onClick={handleAdd} />
+                    </>
                 )}
-                {certifications.map((cert, index) => (
-                    <div key={cert.id ?? index} className="border border-cyan-500/20 bg-cyan-500/5 p-5 rounded-xl space-y-4">
-                        <div className="flex justify-between space-x-2 items-center">
-                            <h3 className="text-sm text-cyan-500">#{index + 1}</h3>
-                            <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    className="text-cyan-400 hover:text-cyan-200 disabled:text-gray-500 disabled:cursor-not-allowed"
-                                    onClick={() => handleMoveCertification(index, "up")}
-                                    disabled={index === 0}
-                                    aria-label={`Move certification ${index + 1} up`}
-                                >
-                                    <ArrowUp size={16} />
-                                </button>
-                                <button
-                                    type="button"
-                                    className="text-cyan-400 hover:text-cyan-200 disabled:text-gray-500 disabled:cursor-not-allowed"
-                                    onClick={() => handleMoveCertification(index, "down")}
-                                    disabled={index === certifications.length - 1}
-                                    aria-label={`Move certification ${index + 1} down`}
-                                >
-                                    <ArrowDown size={16} />
-                                </button>
-                                <button
-                                    type="button"
-                                    className="text-red-500 hover:text-red-700 cursor-pointer"
-                                    onClick={() => setPendingDeleteCertification(index)}
-                                    aria-label={`Delete certification ${index + 1}`}
-                                >
-                                    <Trash size={18} />
-                                </button>
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <TextInput inputFor={`cert-title-${index}`} text="Title" placeholder="..." value={cert.title} onChange={(e) => updateCertification(index, { title: e.target.value })}/>
-                            <TextInput inputFor={`cert-issuer-${index}`} text="Issuer" placeholder="..." value={cert.issuer} onChange={(e) => updateCertification(index, { issuer: e.target.value })}/>
-                            <TextInput inputFor={`cert-year-${index}`} text="Year" placeholder="..." value={cert.year} onChange={(e) => updateCertification(index, { year: Number(e.target.value) || 0 })}/>
-                            <TextInput inputFor={`cert-link-${index}`} text="Link" placeholder="..." value={cert.link} onChange={(e) => updateCertification(index, { link: e.target.value })}/>
-                        </div>
-                    </div>
-                ))}
-                <p className="text-xs text-gray-500">{isDirty ? "Unsaved changes" : "Saved"}</p>
             </main>
             <ConfirmDialog
-                open={pendingDeleteCertification !== null}
-                title="Delete Certification"
-                message="This will permanently delete this certification and cannot be undone."
+                open={pendingDelete !== null}
+                title={pendingDelete?.id ? "Delete certification" : "Discard new certification"}
+                message={pendingDelete?.id
+                    ? "This removes the certification from the live site right away. It cannot be undone."
+                    : "This certification was never saved. It will be discarded."}
+                confirmLabel={pendingDelete?.id ? "Delete" : "Discard"}
                 onConfirm={() => {
-                    if (pendingDeleteCertification !== null) handleDeleteCertification(pendingDeleteCertification)
-                    setPendingDeleteCertification(null)
+                    const key = pendingDelete?._key
+                    setPendingDelete(null)
+                    if (key) void editor.remove(key)
                 }}
-                onCancel={() => setPendingDeleteCertification(null)}
+                onCancel={() => setPendingDelete(null)}
             />
         </div>
     )

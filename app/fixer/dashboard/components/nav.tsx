@@ -1,43 +1,57 @@
-import { useTheme } from "@/app/context"
-import { Save, Moon, Sun, Loader2, Check, AlertCircle } from "lucide-react"
+"use client"
+
+import { Save, Loader2, Check, AlertCircle } from "lucide-react"
 import { NavProps } from "../type"
+import { primaryButton, useAdminTheme } from "./components"
 
-export default function Nav({ onClickSave, saveStatus = "idle", errorMessage }: NavProps){
-
-    const { themeMode, toggleTheme } = useTheme()
-
+// Sticky save bar shared by every editor: section title, save state, Save.
+export default function Nav({ title, onClickSave, saveStatus, errorMessage, isDirty, canSave = true }: NavProps){
+    const t = useAdminTheme()
     const isSaving = saveStatus === "saving"
 
-    return (
-        <nav className="text-sm text-bold h-1/9 w-full border-b border-cyan-500/20 p-5 flex items-center justify-between">
-            <button type="button" className="cursor-pointer border hover:shadow-[0_0_20px_5px_rgba(0,184,219,0.5)] border-cyan-500/40 p-2 transition-all duration-300" onClick={toggleTheme} aria-label="Toggle theme">
-                {themeMode === 'light' ? <Sun size={15}/> : <Moon size={15}/>}
-            </button>
-            <div className="flex items-center justify-end space-x-4">
-                {saveStatus === "success" && (
-                    <span className="flex items-center space-x-1 text-green-500 text-xs" role="status">
-                        <Check className="w-4 h-4"/>
-                        <span>Saved</span>
-                    </span>
-                )}
-                {saveStatus === "error" && (
-                    <span className="flex items-center space-x-1 text-red-500 text-xs" role="alert">
-                        <AlertCircle className="w-4 h-4"/>
-                        <span>{errorMessage || "Save failed. Try again."}</span>
-                    </span>
-                )}
-                <button
-                    type="button"
-                    onClick={onClickSave}
-                    disabled={isSaving}
-                    aria-busy={isSaving}
-                    className="btn-primary px-5 py-2 rounded-lg text-black space-x-1 flex items-center justify-center disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                    {isSaving ? <Loader2 className="w-4 h-4 animate-spin"/> : <Save className="w-4 h-4"/>}
-                    <span>{isSaving ? "Saving..." : "Save"}</span>
-                </button>
-            </div>
+    let status: React.ReactNode = null
+    if (isSaving) {
+        status = (
+            <span className={`flex items-center gap-1.5 ${t.muted}`}>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Saving…
+            </span>
+        )
+    } else if (saveStatus === "error") {
+        status = (
+            <span className="flex items-start gap-1.5 text-red-500">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{errorMessage || "Save failed. Try again."}</span>
+            </span>
+        )
+    } else if (isDirty) {
+        status = <span className="text-amber-500">Unsaved changes</span>
+    } else if (saveStatus === "success") {
+        status = (
+            <span className="flex items-center gap-1.5 text-green-500">
+                <Check className="h-4 w-4" aria-hidden="true" />
+                Saved
+            </span>
+        )
+    }
 
-        </nav>
+    return (
+        <header className={`sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-cyan-500/20 px-5 py-4 lg:flex-nowrap lg:px-8 ${t.surface}`}>
+            <h2 className={`text-xl font-bold ${t.heading}`}>{title}</h2>
+            {/* Mobile: status drops to its own line under the title and Save. */}
+            <div role="status" aria-live="polite" className="order-3 w-full text-sm lg:order-2 lg:ml-auto lg:w-auto lg:max-w-md">
+                {status}
+            </div>
+            <button
+                type="button"
+                onClick={onClickSave}
+                disabled={isSaving || !canSave || !isDirty}
+                aria-busy={isSaving}
+                className={`${primaryButton} order-2 lg:order-3`}
+            >
+                {isSaving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
+                <span>{isSaving ? "Saving…" : "Save"}</span>
+            </button>
+        </header>
     )
 }
