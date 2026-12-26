@@ -1,19 +1,26 @@
 'use client'
 import { useEffect, useId, useRef, useState } from "react"
-import { Menu, Moon, Sun, X } from "lucide-react"
-import { useTheme } from "../context"
-import { RESUME_URL } from "./constants"
+import { Menu, X } from "lucide-react"
+import { OWNER_NAME, RESUME_URL } from "./constants"
+import { useActiveSection } from "./hooks"
+import ThemeToggle from "./ThemeToggle"
+import type { NavItem, SectionId } from "./sections"
 
-export type NavItem = { name: string; id: string }
+const DESKTOP_QUERY = "(min-width: 1024px)"
 
-export default function SiteHeader({ items, activeId }: { items: NavItem[]; activeId: string | null }) {
-  const { themeMode, toggleTheme } = useTheme()
+const ICON_BUTTON =
+  "inline-flex items-center justify-center w-10 h-10 border border-accent/40 text-ink hover:border-accent transition-colors cursor-pointer"
+
+/**
+ * Fixed header: links to the shown sections (the one under the header is
+ * highlighted), résumé, theme switch, and a menu below the lg breakpoint.
+ */
+export default function SiteHeader({ items, sectionIds }: { items: NavItem[]; sectionIds: SectionId[] }) {
+  const activeId = useActiveSection(sectionIds)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuId = useId()
   const headerRef = useRef<HTMLElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
-
-  const nextTheme = themeMode === "light" ? "dark" : "light"
 
   // Close the mobile menu on Escape, on a click outside the header, or when the
   // window grows past the mobile breakpoint.
@@ -28,7 +35,7 @@ export default function SiteHeader({ items, activeId }: { items: NavItem[]; acti
     const onPointer = (event: PointerEvent) => {
       if (!headerRef.current?.contains(event.target as Node)) setMenuOpen(false)
     }
-    const desktop = window.matchMedia("(min-width: 1024px)")
+    const desktop = window.matchMedia(DESKTOP_QUERY)
     const onResize = () => {
       if (desktop.matches) setMenuOpen(false)
     }
@@ -45,9 +52,6 @@ export default function SiteHeader({ items, activeId }: { items: NavItem[]; acti
   const linkClass = (id: string) =>
     `transition-colors hover:text-accent ${activeId === id ? "text-accent" : "text-muted"}`
 
-  const iconButton =
-    "inline-flex items-center justify-center w-10 h-10 border border-accent/40 text-ink hover:border-accent transition-colors cursor-pointer"
-
   return (
     <header
       ref={headerRef}
@@ -55,7 +59,7 @@ export default function SiteHeader({ items, activeId }: { items: NavItem[]; acti
     >
       <div className="flex items-center justify-between gap-6 h-16 px-5 lg:px-20">
         <a href="#top" className="uppercase text-ink text-lg font-bold tracking-tight">
-          Eric Delos Reyes
+          {OWNER_NAME}
         </a>
 
         <nav aria-label="Main" className="hidden lg:flex items-center gap-8">
@@ -80,25 +84,11 @@ export default function SiteHeader({ items, activeId }: { items: NavItem[]; acti
             Résumé
             <span className="sr-only"> (PDF download)</span>
           </a>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${nextTheme} theme`}
-            className={iconButton}
-          >
-            {themeMode === "light" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-          </button>
+          <ThemeToggle className={ICON_BUTTON} />
         </nav>
 
         <div className="flex lg:hidden items-center gap-3">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${nextTheme} theme`}
-            className={iconButton}
-          >
-            {themeMode === "light" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-          </button>
+          <ThemeToggle className={ICON_BUTTON} />
           <button
             ref={menuButtonRef}
             type="button"
@@ -106,7 +96,7 @@ export default function SiteHeader({ items, activeId }: { items: NavItem[]; acti
             aria-expanded={menuOpen}
             aria-controls={menuId}
             aria-label={menuOpen ? "Close menu" : "Open menu"}
-            className={iconButton}
+            className={ICON_BUTTON}
           >
             {menuOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
           </button>

@@ -1,0 +1,27 @@
+# Portfolio frontend: development container (Next.js 16, hot reload).
+# Production runs on Vercel; this image is only for running the dev server in
+# Docker. Bind-mount the source over /app for live edits and keep an anonymous
+# volume at /app/node_modules so the container's Linux deps aren't shadowed by
+# the host's macOS node_modules:
+#
+#   docker build -f Dockerfile.dev -t portfolio-fe-dev .
+#   docker run --rm -p 3000:3000 --env-file .env.local \
+#     -v "$PWD":/app -v /app/node_modules portfolio-fe-dev
+#
+# Debian slim (not alpine) avoids musl problems with native deps (sharp).
+FROM node:22-bookworm-slim
+
+WORKDIR /app
+
+# Install deps first so this layer caches across source-only changes.
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# Baked for completeness; at runtime the bind mount puts the live source on top.
+COPY . .
+
+ENV NEXT_TELEMETRY_DISABLED=1
+EXPOSE 3000
+
+# Bind all interfaces so the host (and the browser) can reach the dev server.
+CMD ["npm", "run", "dev", "--", "-H", "0.0.0.0"]

@@ -1,6 +1,9 @@
-export const RESUME_URL = "/files/EricDelosReyes_Resume_Current.pdf"
+import { PERSON } from "@/lib/site"
 
-export const SOCIAL_LINKS = {
-  github: "https://github.com/riCODEre",
-  linkedin: "https://www.linkedin.com/in/ericcode",
-} as const
+/** Identity facts live in lib/site.ts (also used by metadata and JSON-LD); these are the page's names for them. */
+export const OWNER_NAME = PERSON.name
+
+const [github, linkedin] = PERSON.sameAs
+export const SOCIAL_LINKS = { github, linkedin } as const
+
+export const RESUME_URL = "/files/EricDelosReyes_Resume_Current.pdf"

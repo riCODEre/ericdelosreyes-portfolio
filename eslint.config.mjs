@@ -12,6 +12,13 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Verification builds (NEXT_DIST_DIR=.next-verify).
+    ".next-verify*/**",
+    // Generated test output (coverage HTML, Playwright reports and traces).
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
+    "blob-report/**",
   ]),
 ]);
 

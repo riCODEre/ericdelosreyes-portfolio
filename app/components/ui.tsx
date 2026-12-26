@@ -41,7 +41,7 @@ export function ExternalAnchor({
   )
 }
 
-/** Small tag used for skills and project tech. */
+/** Small tag used for skills and project tech. Render inside a <ul>. */
 export function Chip({ children, tone = "accent" }: { children: ReactNode; tone?: "accent" | "accent-2" }) {
   const styles =
     tone === "accent"
@@ -52,25 +52,9 @@ export function Chip({ children, tone = "accent" }: { children: ReactNode; tone?
   )
 }
 
-export function SkeletonBlock({ className = "" }: { className?: string }) {
-  return <div aria-hidden="true" className={`site-skeleton ${className}`} />
-}
-
-/** Placeholder cards (list items) shown while a list section loads. Render inside a <ul>. */
-export function SkeletonCards({ count, className = "" }: { count: number; className?: string }) {
-  return (
-    <>
-      {Array.from({ length: count }, (_, i) => (
-        <li key={i} aria-hidden="true" className={`border border-line p-6 lg:p-8 space-y-4 ${className}`}>
-          <SkeletonBlock className="h-5 w-2/5" />
-          <SkeletonBlock className="h-3 w-full" />
-          <SkeletonBlock className="h-3 w-11/12" />
-          <SkeletonBlock className="h-3 w-3/5" />
-        </li>
-      ))}
-    </>
-  )
-}
+/** "View credential" / "Visit site" style link at the foot of a card. */
+export const CARD_LINK =
+  "mt-auto inline-flex items-center gap-2 w-fit font-mono text-accent-2 hover:underline underline-offset-4"
 
 export const SECTION_SHELL = "scroll-mt-20 px-5 lg:px-20 py-20 lg:py-24 bg-surface"
 /** Shell for a section that shares a row with another (the parent supplies side padding). */

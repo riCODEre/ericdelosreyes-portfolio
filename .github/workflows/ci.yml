@@ -1,0 +1,66 @@
+# CI for the portfolio frontend: lint, typecheck, unit tests and a production
+# build, then the Playwright smoke suite. Nothing here deploys (Vercel deploys
+# from its own Git integration) and nothing calls the live API.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  checks:
+    name: Lint, typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build
+        run: npm run build
+        env:
+          # A closed local port, not the live API: content loads fail fast and
+          # the build still succeeds (lib/api/content.ts never throws during a
+          # build). Proves the app builds without depending on the backend.
+          NEXT_PUBLIC_BACKEND_URL: http://127.0.0.1:9/api/v1
+
+  e2e:
+    name: E2E (Playwright, mock API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # playwright.config.ts starts the mock API and `next dev` on :3100.
+      - run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

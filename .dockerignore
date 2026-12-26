@@ -1,0 +1,16 @@
+# Keep the build context small and never bake host artifacts or secrets into
+# the image. The live source (and .env.local) reach the container at run time.
+node_modules
+.next
+.next-verify
+.git
+.github
+.env*
+npm-debug.log*
+*.log
+.DS_Store
+.vscode
+coverage
+playwright-report
+test-results
+blob-report

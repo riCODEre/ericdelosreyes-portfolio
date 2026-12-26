@@ -1,0 +1,81 @@
+{
+  "_readme": "Sample portfolio content served by e2e/mock-api/server.mjs in place of the real API. Neutral test data: never copy live content here. Image fields point at files in public/ so next/image needs no remote host.",
+  "hero": {
+    "id": 1,
+    "greeting": "hi, Test here",
+    "subtitle": "test-engineer",
+    "description": "Fixture hero description for the end-to-end smoke tests.",
+    "expStart": "2019-06-01",
+    "email": "owner@example.com",
+    "profile": "/images/profilepic.png",
+    "imageBG": "/images/heroimage.jpg",
+    "about": "Fixture about text. It proves the About section renders from the API."
+  },
+  "exp": [
+    {
+      "id": 1,
+      "tag": "fixture-co",
+      "link": "/images/aboitiz.jpg",
+      "position": "Fixture Engineer",
+      "date": "January 2024 - Present",
+      "company": "Fixture Company",
+      "desc": ["Built the fixture pipeline.", "Kept the smoke tests green."],
+      "skill": ["TypeScript", "FastAPI"],
+      "sortOrder": 0
+    },
+    {
+      "id": 2,
+      "tag": "sample-labs",
+      "link": "/images/aboitiz.jpg",
+      "position": "Junior Fixture Engineer",
+      "date": "June 2019 - December 2023",
+      "company": "Sample Labs",
+      "desc": ["Wrote sample data."],
+      "skill": ["Python"],
+      "sortOrder": 1
+    }
+  ],
+  "skills": [
+    { "id": 1, "title": "Frontend", "skillSet": ["React", "Next.js", "Tailwind CSS"], "sortOrder": 0 },
+    { "id": 2, "title": "Backend", "skillSet": ["FastAPI", "PostgreSQL"], "sortOrder": 1 }
+  ],
+  "projects": [
+    {
+      "id": 1,
+      "title": "Fixture Project One",
+      "type": "Personal",
+      "desc": "A project card rendered from the mocked API.",
+      "link": "https://github.com/example/fixture-one",
+      "skill": ["Next.js", "Vitest"],
+      "sortOrder": 0
+    },
+    {
+      "id": 2,
+      "title": "Fixture Project Two",
+      "type": "Work",
+      "desc": "A second project card.",
+      "link": "https://example.com/fixture-two",
+      "skill": ["Playwright"],
+      "sortOrder": 1
+    }
+  ],
+  "certifications": [
+    {
+      "id": 1,
+      "title": "Fixture Certified Tester",
+      "issuer": "Sample Institute",
+      "year": 2024,
+      "link": "https://example.com/cert",
+      "sortOrder": 0
+    }
+  ],
+  "recommendations": [
+    {
+      "id": 1,
+      "name": "Sample Reviewer",
+      "positionCompany": "Lead, Sample Labs",
+      "remark": "A fixture recommendation that proves this section renders.",
+      "sortOrder": 0
+    }
+  ]
+}
