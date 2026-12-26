@@ -29,13 +29,15 @@ function sentryOrigin(): string | null {
  *  - the portfolio API (NEXT_PUBLIC_BACKEND_URL), called from the browser by
  *    the /fixer admin and any client-side section loads;
  *  - Cloudinary images (res.cloudinary.com), which the CMS stores as URLs;
+ *  - the landing page's daisyUI stylesheet (cdn.jsdelivr.net) and Font Awesome
+ *    stylesheet and icon fonts (cdnjs.cloudflare.com);
  *  - Vercel Web Analytics and Speed Insights. On Vercel both load and report
  *    same-origin under /_vercel/*; va.vercel-scripts.com is their debug and
  *    fallback script host;
  *  - Sentry's ingest host, taken from NEXT_PUBLIC_SENTRY_DSN, only when a DSN
  *    is set (see sentryOrigin).
  *
- * Enforced, not Report-Only: the site loads no third-party tags, so the list
+ * Enforced, not Report-Only: the site loads no third-party scripts, so the list
  * is complete. `'unsafe-inline'` covers Next.js's inline bootstrap scripts and
  * the theme script in app/layout.tsx; moving to nonces would make every page
  * dynamic, which this static site does not need.
@@ -50,9 +52,10 @@ function contentSecurityPolicy(): string {
     "frame-ancestors": ["'none'"],
     "form-action": ["'self'"],
     "script-src": ["'self'", "'unsafe-inline'", "https://va.vercel-scripts.com"],
-    "style-src": ["'self'", "'unsafe-inline'"],
+    // The landing page loads daisyUI (jsDelivr) and Font Awesome (cdnjs).
+    "style-src": ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com"],
     "img-src": ["'self'", "data:", "blob:", "https://res.cloudinary.com"],
-    "font-src": ["'self'", "data:"],
+    "font-src": ["'self'", "data:", "https://cdnjs.cloudflare.com"],
     "media-src": ["'self'", "https://res.cloudinary.com"],
     "connect-src": [
       "'self'",

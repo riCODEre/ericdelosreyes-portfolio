@@ -1,6 +1,5 @@
 'use client'
 import { useState } from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Loader2, Lock } from "lucide-react"
 import { authApi } from "@/lib/api/admin"
@@ -84,10 +83,11 @@ export default function LoginForm() {
         </button>
       </form>
 
-      <Link href="/" className={`inline-flex items-center gap-1 rounded text-sm text-accent hover:underline ${focusRing}`}>
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full page load, so the admin's styles never carry over onto the landing page */}
+      <a href="/" className={`inline-flex items-center gap-1 rounded text-sm text-accent hover:underline ${focusRing}`}>
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         <span>Back to portfolio</span>
-      </Link>
+      </a>
     </main>
   )
 }

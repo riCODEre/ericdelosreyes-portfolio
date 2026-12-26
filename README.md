@@ -75,7 +75,7 @@ every push and pull request (`.github/workflows/ci.yml`).
 ## Project layout
 
 ```
-app/                 routes, page sections (app/components) and the admin (app/fixer)
+app/                 routes: the landing page (app/(site)) and the admin (app/fixer)
 lib/api/             backend URL, endpoints, the API clients and error messages
 lib/types/           the API's data shapes
 lib/env.ts           environment rules

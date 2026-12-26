@@ -37,16 +37,28 @@ unless asked. Never read or print `.env` / `.env.local`.
 - `/fixer` is private: `robots.ts` disallows it and `next.config.ts` adds
   `X-Robots-Tag: noindex` (paths in `lib/site.ts` `PRIVATE_PATHS`).
 
+> **The landing page (`/`) is the owner's own design. Do not change its look.**
+> It lives in `app/(site)/` (page, styles, daisyUI and Font Awesome from their
+> CDNs, its own theme state) and is kept exactly as the owner built it. Only
+> the admin (`app/fixer/`) is open to UI work. A bug fix on the landing page
+> must not change what a visitor sees.
+
 ## Routes
 
 | Route | What it is |
 | --- | --- |
-| `/` | The portfolio. Server-rendered and cached for 5 minutes (ISR, `revalidate = 300`). Sections: hero, about, experience, projects, skills, certifications, recommendations, contact. |
+| `/` | The portfolio (`app/(site)/page.tsx`, the owner's design). A client page that loads its content from the API in the browser. Sections: hero, about, experience, skills, projects, certifications, recommendations, contact. |
 | `/fixer` | Admin login. `?expired=1` shows "Your session expired". |
 | `/fixer/dashboard` | Admin CMS: one editor per section. The layout checks `GET /auth/me`; a 401 sends the visitor to `/fixer`, any later 401 to `/fixer?expired=1`. |
 
-Plus the metadata routes (`robots.ts`, `sitemap.ts`, `manifest.ts`, the
-Open Graph images) and `error.tsx` / `not-found.tsx` / `global-error.tsx`.
+Plus the metadata routes (`robots.ts`, `sitemap.ts`, `manifest.ts`) and
+`global-error.tsx`. The admin has its own `error.tsx` and `loading.tsx`.
+
+Layouts: `app/layout.tsx` is the shared shell only (fonts, JSON-LD,
+analytics). `app/(site)/layout.tsx` carries the landing page's styles,
+metadata and share image; `app/fixer/layout.tsx` carries the admin's styles
+(`app/fixer/globals.css`) and theme. The two never load each other's CSS, and
+links from the admin to `/` are plain `<a>` (full page load) for that reason.
 
 ## Where things live
 
@@ -63,10 +75,8 @@ Open Graph images) and `error.tsx` / `not-found.tsx` / `global-error.tsx`.
   headers, query strings or IPs (`sendDefaultPii: false` plus `scrubEvent`).
 - `lib/api/config.ts`: backend URL, every endpoint path (`ENDPOINTS`), timeouts
   and the retry rules. No component types an endpoint string.
-- `lib/api/content.ts`: public content, fetched **on the server** with `fetch`.
-  Each section loads on its own and resolves to `null` on failure, so a broken
-  endpoint only hides its own section.
-- `lib/api/client.ts`: the browser axios client for the admin. 10s timeout per
+- `lib/api/client.ts`: the browser axios client, used by the admin and the
+  landing page (`app/(site)/services.tsx` re-exports it). 10s timeout per
   attempt (30s for writes); GET/HEAD/OPTIONS retried at most twice on a network
   error, timeout or 5xx (not 501); writes are never retried.
 - `lib/api/admin.ts`: typed admin calls (`authApi`, `heroApi`, list resources).
@@ -74,7 +84,7 @@ Open Graph images) and `error.tsx` / `not-found.tsx` / `global-error.tsx`.
   owner can act on.
 - `lib/types/content.ts`: the API's JSON shapes. Field names match the backend
   exactly; never rename them here.
-- `app/components/`: public site sections and shared UI. `app/fixer/`: the admin.
+- `app/(site)/`: the landing page. `app/fixer/`: the admin.
 
 ## Backend contract (`/api/v1`)
 
@@ -92,9 +102,11 @@ Collection paths keep their trailing slash. Errors carry a JSON `detail`
 (`https://ericdelosreyes-portfolio(-[a-z0-9-]+)?.vercel.app`), not every
 `*.vercel.app` site.
 
-## Design rules (see DESIGN.md)
+## Design rules for the admin (see DESIGN.md)
 
-- Tokens only: colours and fonts from `app/globals.css` (`bg-surface`,
+These apply to `app/fixer/`. The landing page keeps the owner's design as is.
+
+- Tokens only: colours and fonts from `app/fixer/globals.css` (`bg-surface`,
   `text-muted`, `text-accent`…). No hex codes or `gray-*` in components.
 - No eyebrow or kicker labels above headings.
 - No glows: no text-shadow or coloured box-shadow halos, no gradient washes.
@@ -114,8 +126,8 @@ Collection paths keep their trailing slash. Errors carry a JSON `detail`
 - E2E: Playwright (`e2e/`). It never touches the live API: Playwright starts a
   mock API (`e2e/mock-api/server.mjs`, data in `e2e/fixtures/content.json`) and
   `next dev` on :3100 pointed at it. Admin browser calls are scripted per test
-  with `routeAdminApi` (`e2e/helpers/mock-api.ts`). Projects: `desktop`,
-  `mobile` (820x1180) and `degraded` (failure scenarios, run alone at the end).
+  with `routeAdminApi` (`e2e/helpers/mock-api.ts`). Projects: `desktop`
+  and `mobile` (820x1180).
 - Never `waitUntil: "networkidle"` (the dev server's HMR socket never idles).
 
 ## Working rules

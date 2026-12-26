@@ -2,10 +2,10 @@
 // touches production. Playwright starts it (see playwright.config.ts) and the
 // Next dev server is pointed at it with NEXT_PUBLIC_BACKEND_URL.
 //
-// Why a real server and not only page.route(): the home page fetches its
-// content on the SERVER (lib/api/content.ts), where Playwright cannot see the
-// requests. Browser-side admin calls also land here unless a test overrides
-// them with page.route(), which is how the /fixer specs script auth.
+// Why a real server and not only page.route(): one stand-in serves both the
+// landing page (it loads its content in the browser) and the admin. Admin
+// calls land here unless a test overrides them with page.route(), which is
+// how the /fixer specs script auth.
 //
 // Control endpoints (used by e2e/helpers/mock-api.ts):
 //   GET  /__mock/health                 readiness probe

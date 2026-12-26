@@ -16,11 +16,12 @@ of this repo for Claude sessions; keep them in sync when the code drifts.
 ## Stack (check `package.json` before assuming APIs)
 
 - Next.js **16.5** App Router (Proxy replaces Middleware: `proxy.ts`).
-- React **19.2**, Server Components by default; `"use client"` only on the
-  interactive boundary (header, theme toggle, typed greeting, the admin).
+- React **19.2**. The landing page (`app/(site)/page.tsx`) is a client page and
+  is the owner's own design: do not change its look. UI work happens in the
+  admin (`app/fixer/`) only.
 - TypeScript strict, alias `@/*` → `./*`.
-- Tailwind **v4** via `@tailwindcss/postcss`; tokens in `app/globals.css`
-  under `@theme inline`. There is no `tailwind.config.js`.
+- Tailwind **v4** via `@tailwindcss/postcss`; admin tokens in `app/fixer/globals.css`
+  under `@theme inline`; the landing page has its own `app/(site)/globals.css`. There is no `tailwind.config.js`.
 - ESLint 9 flat config (`eslint-config-next` core-web-vitals + typescript).
 - axios (admin client), `lucide-react` icons, Vercel Analytics + Speed Insights,
   `@sentry/nextjs` (off unless a DSN is set; see `lib/sentry.ts`).

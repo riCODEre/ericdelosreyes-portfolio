@@ -1,8 +1,11 @@
-# Design: ericdelosreyes.com
+# Design: the admin (/fixer)
 
-A short description of the site's existing look, so changes stay consistent
-with it. Tokens live in `app/globals.css`; this file only explains them. When
-the two disagree, `globals.css` wins and this file gets fixed.
+A short description of the admin's look, so changes stay consistent with it.
+Tokens live in `app/fixer/globals.css`; this file only explains them. When the
+two disagree, `globals.css` wins and this file gets fixed.
+
+The landing page (`/`, `app/(site)/`) is the owner's own design and is not
+described or governed here: leave its look as it is.
 
 ## Character
 
@@ -32,36 +35,26 @@ Add a new colour as a token in `globals.css` first, then use its name.
 ## Type
 
 - **JetBrains Mono** (`font-mono`) for every heading (`h1`–`h5` are mono by a
-  global rule), section numbers, buttons and the header.
+  global rule), section numbers and buttons.
 - **Space Grotesk** (`font-sans`) for body text.
 - Section headings read like code: `01. About`, the number in the accent colour,
-  preceded by a short accent rule (`SectionHeading` in `app/components/ui.tsx`).
-- Button labels are uppercase code identifiers (`Get_Resume`, `Contact_Me`).
+  preceded by a short accent rule.
 
 ## Shapes and details
 
-- **Corner brackets**: short two-sided borders (`border-t border-l`, etc.) in
-  `accent/30–50` at the corners of the hero and the portrait. Cyan at the top,
-  rose at the bottom. They are decoration only (`aria-hidden`).
 - Cards are square, `border-line`, turning `accent/50` on hover. Tags (`Chip`)
   have one rounded corner pair (`rounded-tl-sm rounded-br-sm`).
-- A faint scanline texture sits over the hero only.
 - Buttons: `.btn-primary` (solid cyan, black text) and `.btn-secondary-outline`
-  (rose outline) in `globals.css`.
+  (rose outline) in `app/fixer/globals.css`.
 
 ## Layout
 
-- Side gutter `px-5`, `lg:px-20`. Section rhythm `py-20 lg:py-24`
-  (`SECTION_SHELL`).
 - One breakpoint: `lg` (1024px). 820x1180 (iPad portrait) is mobile.
-- Fixed 64px header; sections use `scroll-mt-20` so anchors land below it.
-- Two short sections (certifications, recommendations) share a row on desktop.
 
 ## Motion
 
-Small and optional: the typed greeting, skeleton pulses, colour transitions.
-Everything respects `prefers-reduced-motion` (the greeting shows in full, clips
-stay on their still frame).
+Small and optional: skeleton pulses and colour transitions. Everything respects
+`prefers-reduced-motion`.
 
 ## Rules
 

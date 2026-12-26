@@ -9,7 +9,6 @@
  * as a reference; the full error goes to the console, where Vercel's logs and
  * browser devtools pick it up.
  */
-import Link from "next/link"
 import { useEffect } from "react"
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
@@ -42,12 +41,13 @@ export default function RouteError({
           >
             Try_Again
           </button>
-          <Link
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full page load, so the admin's styles never carry over onto the landing page */}
+          <a
             href="/"
             className={`btn-secondary-outline inline-flex items-center px-8 py-3 font-mono uppercase text-accent-2 ${FOCUS}`}
           >
             Back_Home
-          </Link>
+          </a>
         </div>
         {error.digest && (
           <p className="mt-8 font-mono text-sm text-muted">

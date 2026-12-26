@@ -14,6 +14,10 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Verification builds (NEXT_DIST_DIR=.next-verify).
     ".next-verify*/**",
+    // The public landing page is kept exactly as the owner designed it
+    // (restored from 80d38d7); it predates these lint rules, so it is not linted.
+    "app/(site)/page.tsx",
+    "app/(site)/context.tsx",
     // Generated test output (coverage HTML, Playwright reports and traces).
     "coverage/**",
     "playwright-report/**",

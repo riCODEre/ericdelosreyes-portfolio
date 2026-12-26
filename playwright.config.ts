@@ -53,22 +53,11 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      testIgnore: /degraded\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "mobile",
-      testIgnore: /degraded\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 820, height: 1180 }, hasTouch: true },
-    },
-    // Specs that switch the shared mock API into a failure mode run alone,
-    // after the others, so no parallel test sees a broken section by accident.
-    {
-      name: "degraded",
-      testMatch: /degraded\.spec\.ts/,
-      dependencies: ["desktop", "mobile"],
-      fullyParallel: false,
-      use: { ...devices["Desktop Chrome"] },
     },
   ],
 

@@ -36,9 +36,9 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          # A closed local port, not the live API: content loads fail fast and
-          # the build still succeeds (lib/api/content.ts never throws during a
-          # build). Proves the app builds without depending on the backend.
+          # A closed local port, not the live API: the pages load their
+          # content in the browser, so the build never calls the backend.
+          # Proves the app builds without depending on it.
           NEXT_PUBLIC_BACKEND_URL: http://127.0.0.1:9/api/v1
 
   e2e:

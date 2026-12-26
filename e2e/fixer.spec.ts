@@ -1,4 +1,9 @@
+import { randomUUID } from "node:crypto"
 import { expect, routeAdminApi, SIGNED_IN, test } from "./helpers/mock-api"
+
+// Fresh random values each run: nothing in the repo looks like a real credential.
+const GOOD_LOGIN = randomUUID()
+const BAD_LOGIN = randomUUID()
 
 /**
  * Form errors are read from the form's own alert: Next's route announcer is
@@ -36,7 +41,7 @@ test.describe("login form", () => {
     })
     await page.goto("/fixer")
     await page.getByLabel("Email").fill("owner@example.com")
-    await page.getByLabel("Password").fill("wrong-password")
+    await page.getByLabel("Password").fill(BAD_LOGIN)
     await page.getByRole("button", { name: /log in/i }).click()
 
     await expect(page.locator("form").getByRole("alert")).toContainText("Wrong email or password.")
@@ -54,13 +59,13 @@ test.describe("login form", () => {
     })
     await page.goto("/fixer")
     await page.getByLabel("Email").fill("  owner@example.com ")
-    await page.getByLabel("Password").fill("correct-password")
+    await page.getByLabel("Password").fill(GOOD_LOGIN)
     await page.getByRole("button", { name: /log in/i }).click()
 
     await expect(page).toHaveURL(/\/fixer\/dashboard(\?.*)?$/)
     await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible()
     // The email is trimmed before it is sent.
-    expect(loginBody).toEqual({ email: "owner@example.com", password: "correct-password" })
+    expect(loginBody).toEqual({ email: "owner@example.com", password: GOOD_LOGIN })
     expect(calls).toContain("GET /auth/me")
   })
 })

@@ -1,6 +1,6 @@
 'use client'
 import { Moon, Sun } from "lucide-react"
-import { useTheme } from "../context"
+import { useTheme } from "@/app/context"
 
 /** Light/dark switch shared by the site header and the admin. The icon shows the current theme. */
 export default function ThemeToggle({ className, iconSize = 16 }: { className: string; iconSize?: number }) {
